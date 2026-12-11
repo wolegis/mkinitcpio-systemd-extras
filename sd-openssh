@@ -18,7 +18,8 @@ build() {
 
     local key_type host_key openssh_opts
     local -a load_credential_stmts
-    for key_type in ed25519 rsa ecdsa; do
+    local -a key_types=(ed25519 rsa ecdsa mldsa44_ed25519)
+    for key_type in "${key_types[@]}"; do
         host_key="ssh_host_${key_type}_key"
         if [[ -r "${keydir}/${host_key}.enc" ]]; then
             load_credential_stmts+=( "LoadCredentialEncrypted=${host_key}" )
@@ -27,7 +28,7 @@ build() {
         fi
     done
     if [[ "${#load_credential_stmts[@]}" == "0" ]]; then
-        for key_type in ed25519 rsa ecdsa; do
+        for key_type in "${key_types[@]}"; do
             host_key="ssh_host_${key_type}_key"
             if [[ -r "${keydir}/${host_key}" ]]; then
                 load_credential_stmts+=( "LoadCredential=${host_key}" )
