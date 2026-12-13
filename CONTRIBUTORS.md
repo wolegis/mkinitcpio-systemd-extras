@@ -37,3 +37,5 @@
 2026-08-12 [Amin Vakil](https://github.com/aminvakil) also pointed out that in `sd-hold` and `sd-retarder` service type *oneshot* is more appropriate than *forking*.
 
 2026-11-09 [Jynn Nelson](https://github.com/jyn514) seems to be good at instructing LLMs and one of those found out that [port forwarding over an SSH connection to your initramfs environment](https://github.com/wolegis/mkinitcpio-systemd-extras/issues/36) is pointless at best, or highly risky at worst.
+
+2026-12-11 [Iyán Méndez](https://github.com/iyanmv) sent a [PR](https://github.com/wolegis/mkinitcpio-systemd-extras/pull/37) to extend the list of possible SSH host keys in `sd-openssh`. ML-DSA-44 + Ed25519 (`ssh_host_mldsa44_ed25519_key`) has been added with OpenSSH v10.6.
