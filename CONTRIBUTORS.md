@@ -36,7 +36,7 @@
 
 2023-12-20 [Spanfile](https://github.com/Spanfile) came up with a great suggestion to bring [predictable network interface names](https://github.com/wolegis/mkinitcpio-systemd-extras/pull/4) to the initramfs phase. I wish I had known about this option before publishing `sd-network`.
 
-2023-11-23 [Maximilian Blüml](https://aur.archlinux.org/account/MrBlumi) correctly pointed out that `git` is required in `makedepends` since sources are downloaded via git.
+2023-11-23 [Maximilian Blüml](https://aur.archlinux.org/account/MrBlumi) correctly [pointed out](https://aur.archlinux.org/packages/mkinitcpio-systemd-extras#comment-944847) that `git` is required in `makedepends` since sources are downloaded via git.
 
 2023-07-02 [Zeitwaechter](https://github.com/Zeitwaechter) suggested to make the [SSH port configurable](https://github.com/wolegis/mkinitcpio-systemd-extras/issues/2).
 
