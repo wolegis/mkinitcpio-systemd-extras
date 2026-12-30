@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 build() {
-    if ! pacman -Qi clevis >/dev/null 2>&1; then
+    if ! type -P clevis >/dev/null 2>&1; then
         error "Package clevis not installed"
         return 1
     fi
@@ -10,10 +10,10 @@ build() {
     # can be used:
     ## tang
     local has_curl=""
-    pacman -Qi curl >/dev/null 2>&1 && has_curl=true
+    type -P curl >/dev/null 2>&1 && has_curl=true
     ## tpm2
     local has_tpm2=""
-    pacman -Qi tpm2-tools >/dev/null 2>&1 && has_tpm2=true
+    type -P tpm2 >/dev/null 2>&1 && has_tpm2=true
 
     if [[ ! "$has_curl" && ! "$has_tpm2" ]]; then
         error "Neither curl nor tpm2-tools installed. This will not work"
