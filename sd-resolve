@@ -2,10 +2,13 @@
 
 build() {
     add_systemd_unit systemd-resolved.service
+    add_systemd_unit systemd-resolved-varlink.socket
 
-    # enable systemd-resolved.service
+    # enable systemd-resolved.service and systemd-resolved-varlink.socket
     add_symlink /etc/systemd/system/sysinit.target.wants/systemd-resolved.service \
                 /usr/lib/systemd/system/systemd-resolved.service
+    add_symlink /etc/systemd/system/sysinit.target.wants/systemd-resolved-varlink.socket \
+                /usr/lib/systemd/system/systemd-resolved-varlink.socket
 
     declare -F add_systemd_config_file >/dev/null || . /usr/lib/initcpio/functions.d/systemd-extras
 
