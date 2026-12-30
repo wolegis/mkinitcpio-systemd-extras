@@ -12,14 +12,18 @@ build() {
 
     local encrypted keydir="${SD_TINYSSH_KEYDIR:-/etc/tinyssh/sshkeydir}"
     if [[ -r "$keydir/ed25519.pk" && -r "$keydir/.ed25519.sk.enc" ]]; then
-        add_file "$keydir/ed25519.pk" /etc/credstore/ed25519.pk
-        add_file "$keydir/.ed25519.sk.enc" /etc/credstore.encrypted/.ed25519.sk
+        add_file "$keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
+        add_file "$keydir/.ed25519.sk.enc" /etc/credstore.encrypted/tinyssh.host-key.secret
         encrypted=Encrypted
     elif [[ -r "$keydir/ed25519.pk" && -r "$keydir/.ed25519.sk" ]]; then
-        add_file "$keydir/ed25519.pk" /etc/credstore/ed25519.pk
-        add_file "$keydir/.ed25519.sk" /etc/credstore/.ed25519.sk
+        add_file "$keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
+        add_file "$keydir/.ed25519.sk" /etc/credstore/tinyssh.host-key.secret
     elif [[ -z "$SD_TINYSSH_KEYDIR" && -r /etc/ssh/ssh_host_ed25519_key ]]; then
-        tinyssh-convert "$BUILDROOT/etc/credstore" </etc/ssh/ssh_host_ed25519_key
+        local tmp_keydir="$(mktemp --directory --dry-run)"
+        tinyssh-convert "$tmp_keydir" </etc/ssh/ssh_host_ed25519_key
+        add_file "$tmp_keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
+        add_file "$tmp_keydir/.ed25519.sk" /etc/credstore/tinyssh.host-key.secret
+        rm -rf "$tmp_keydir"
         warning "Reusing the SSH host keys from the regular operating environment poses a security risk."
         warning "See https://github.com/wolegis/mkinitcpio-systemd-extras/wiki/TinySSH-server for details."
     else
@@ -54,8 +58,8 @@ build() {
         "[Service]"
         "ExecStart="
         "ExecStart=-/usr/bin/tinysshd ${SD_TINYSSH_COMMAND:+-e '${SD_TINYSSH_COMMAND}' }\${CREDENTIALS_DIRECTORY}"
-        "LoadCredential=ed25519.pk"
-        "LoadCredential${encrypted}=.ed25519.sk"
+        "LoadCredential=ed25519.pk:tinyssh.host-key.public"
+        "LoadCredential${encrypted}=.ed25519.sk:tinyssh.host-key.secret"
     )
     printf "%s\n" "${drop_in[@]}" | add_systemd_drop_in tinyssh@.service override
 

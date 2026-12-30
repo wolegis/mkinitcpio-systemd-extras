@@ -11,41 +11,45 @@ build() {
     add_busybox || return
 
     local keydir="${SD_DROPBEAR_KEYDIR:-/etc/dropbear}"
-    local key_type host_key convert_cmd
+    local key_type host_key openssh_key convert_cmd tmp_keydir
+    local -r key_types=( ed25519 rsa ecdsa dss )
     local dropbear_opts=" -j -k"
     local -a load_credential_stmts
-    for key_type in ed25519 rsa ecdsa dss; do
+    for key_type in "${key_types[@]}"; do
         host_key="dropbear_${key_type}_host_key"
         if [[ -r "${keydir}/${host_key}.enc" ]]; then
-            load_credential_stmts+=( "LoadCredentialEncrypted=${host_key}" )
+            load_credential_stmts+=( "LoadCredentialEncrypted=${host_key}:dropbear.host-key.${key_type}" )
             dropbear_opts+=" -r \${CREDENTIALS_DIRECTORY}/${host_key}"
-            add_file "${keydir}/${host_key}.enc" "/etc/credstore.encrypted/${host_key}"
+            add_file "${keydir}/${host_key}.enc" "/etc/credstore.encrypted/dropbear.host-key.${key_type}"
         fi
     done
     if [[ "${#load_credential_stmts[@]}" == "0" ]]; then
-        for key_type in ed25519 rsa ecdsa dss; do
+        for key_type in "${key_types[@]}"; do
             host_key="dropbear_${key_type}_host_key"
             if [[ -r "${keydir}/${host_key}" ]]; then
-                load_credential_stmts+=( "LoadCredential=${host_key}" )
+                load_credential_stmts+=( "LoadCredential=${host_key}:dropbear.host-key.${key_type}" )
                 dropbear_opts+=" -r \${CREDENTIALS_DIRECTORY}/${host_key}"
-                add_file "${keydir}/${host_key}" "/etc/credstore/${host_key}"
+                add_file "${keydir}/${host_key}" "/etc/credstore/dropbear.host-key.${key_type}"
             fi
         done
     fi
     if [[ -z "$SD_DROPBEAR_KEYDIR" && "${#load_credential_stmts[@]}" == "0" ]]; then
-        for key_type in ed25519 rsa ecdsa; do
-            if [[ -r "/etc/ssh/ssh_host_${key_type}_key" ]]; then
+        tmp_keydir="$(mktemp --directory)"
+        for key_type in "${key_types[@]}"; do
+            openssh_key="/etc/ssh/ssh_host_${key_type}_key"
+            if [[ -r "${openssh_key}" ]]; then
                 host_key="dropbear_${key_type}_host_key"
-                mkdir -p "$BUILDROOT/etc/credstore"
                 convert_cmd=( dropbearconvert openssh dropbear )
-                convert_cmd+=( "/etc/ssh/ssh_host_${key_type}_key" )
-                convert_cmd+=( "$BUILDROOT/etc/credstore/${host_key}" )
-                if "${convert_cmd[@]}" 2>/dev/null; then
-                    load_credential_stmts+=( "LoadCredential=${host_key}" )
+                convert_cmd+=( "${openssh_key}" )
+                convert_cmd+=( "${tmp_keydir}/${host_key}" )
+                if "${convert_cmd[@]}" >/dev/null 2>&1; then
+                    load_credential_stmts+=( "LoadCredential=${host_key}:dropbear.host-key.${key_type}" )
                     dropbear_opts+=" -r \${CREDENTIALS_DIRECTORY}/${host_key}"
+                    add_file "${tmp_keydir}/${host_key}" "/etc/credstore/dropbear.host-key.${key_type}"
                 fi
             fi
         done
+        rm -rf "${tmp_keydir}"
         if [[ "${#load_credential_stmts[@]}" != "0" ]]; then
             warning "Reusing the SSH host keys from the regular operating environment poses a security risk."
             warning "See https://github.com/wolegis/mkinitcpio-systemd-extras/wiki/Dropbear-SSH-server for details."
@@ -75,7 +79,7 @@ build() {
         "[Install]"
         "WantedBy=sysinit.target"
     )
-    printf "%s\n" "${socket_unit[@]}" > "$BUILDROOT/usr/lib/systemd/system/dropbear@.socket"
+    printf "%s\n" "${socket_unit[@]}" | add_file - "/usr/lib/systemd/system/dropbear@.socket" 644
 
     local service_unit=(
         "[Unit]"
@@ -91,11 +95,10 @@ build() {
         "ExecStart=/usr/bin/dropbear ${SD_DROPBEAR_COMMAND:+-c '${SD_DROPBEAR_COMMAND}' }-i -s -m${dropbear_opts}"
         "${load_credential_stmts[@]}"
     )
-    printf "%s\n" "${service_unit[@]}" > "$BUILDROOT/usr/lib/systemd/system/dropbear@.service"
+    printf "%s\n" "${service_unit[@]}" | add_file - "/usr/lib/systemd/system/dropbear@.service" 644
 
     # silence error message about missing /var/log/lastlog
-    mkdir -p "$BUILDROOT/var/log"
-    touch "$BUILDROOT/var/log/lastlog"
+    add_file "/dev/null" "/var/log/lastlog" 644
 
     # enable dropbear listening on TCP port $SD_DROPBEAR_PORT (if set to legal port number)
     SD_DROPBEAR_PORT="${SD_DROPBEAR_PORT:-22}"
@@ -107,8 +110,8 @@ build() {
 
     SD_DROPBEAR_AUTHORIZED_KEYS="${SD_DROPBEAR_AUTHORIZED_KEYS:-/root/.ssh/authorized_keys}"
     if [[ -r "$SD_DROPBEAR_AUTHORIZED_KEYS" ]]; then
-        add_file "$SD_DROPBEAR_AUTHORIZED_KEYS" /root/.ssh/authorized_keys 600
-        chmod 700 "$BUILDROOT/root/.ssh"
+        add_dir "/root/.ssh" 700
+        add_file "$SD_DROPBEAR_AUTHORIZED_KEYS" "/root/.ssh/authorized_keys" 600
     else
         error "Keys file '$SD_DROPBEAR_AUTHORIZED_KEYS' does not exist (or not readable)"
         return 1

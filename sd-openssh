@@ -22,18 +22,18 @@ build() {
     for key_type in "${key_types[@]}"; do
         host_key="ssh_host_${key_type}_key"
         if [[ -r "${keydir}/${host_key}.enc" ]]; then
-            load_credential_stmts+=( "LoadCredentialEncrypted=${host_key}" )
+            load_credential_stmts+=( "LoadCredentialEncrypted=${host_key}:openssh.host-key.${key_type}" )
             openssh_opts+=" -h \${CREDENTIALS_DIRECTORY}/${host_key}"
-            add_file "${keydir}/${host_key}.enc" "/etc/credstore.encrypted/${host_key}"
+            add_file "${keydir}/${host_key}.enc" "/etc/credstore.encrypted/openssh.host-key.${key_type}"
         fi
     done
     if [[ "${#load_credential_stmts[@]}" == "0" ]]; then
         for key_type in "${key_types[@]}"; do
             host_key="ssh_host_${key_type}_key"
             if [[ -r "${keydir}/${host_key}" ]]; then
-                load_credential_stmts+=( "LoadCredential=${host_key}" )
+                load_credential_stmts+=( "LoadCredential=${host_key}:openssh.host-key.${key_type}" )
                 openssh_opts+=" -h \${CREDENTIALS_DIRECTORY}/${host_key}"
-                add_file "${keydir}/${host_key}" "/etc/credstore/${host_key}"
+                add_file "${keydir}/${host_key}" "/etc/credstore/openssh.host-key.${key_type}"
             fi
         done
         if [[ -z "$SD_OPENSSH_KEYDIR" && "${#load_credential_stmts[@]}" != "0" ]]; then
