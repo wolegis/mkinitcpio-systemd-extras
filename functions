@@ -13,11 +13,29 @@ add_busybox() {
     fi
 }
 
+add_user() {
+    local user="$1"
+
+    if ! grep --quiet "$user" "$BUILDROOT/etc/passwd"; then
+        grep "^$user:" /etc/passwd >>"$BUILDROOT/etc/passwd"
+        grep "^$user:" /etc/shadow >>"$BUILDROOT/etc/shadow"
+    fi
+}
+
+add_group() {
+    local group="$1"
+
+    if ! grep --quiet "$group" "$BUILDROOT/etc/group"; then
+        grep "^$group:" /etc/group >>"$BUILDROOT/etc/group"
+    fi
+}
 
 add_systemd_config_file() {
-    local config_file="$1" destination="${2:-$config_file}" mode="$3"
+    local config_file="$1"
+    local destination="${2:-$config_file}" mode="$3"
+    local real_config_file real_drop_in_dir
 
-    local real_config_file="$(realpath -- "${config_file}")"
+    real_config_file="$(realpath -- "${config_file}")"
     if [[ -f "$real_config_file" ]]; then
         mkdir -p "${BUILDROOT}${destination%/*}"
         command cp --remove-destination --preserve=mode,ownership "$real_config_file" "${BUILDROOT}${destination}"
@@ -29,7 +47,7 @@ add_systemd_config_file() {
 
     # most (if not all) configuration files used by systemd and its many accompanying tools offer
     # the usage of so-called drop-ins
-    local real_drop_in_dir="$(realpath -- "${config_file}.d")"
+    real_drop_in_dir="$(realpath -- "${config_file}.d")"
     if [[ -d "$real_drop_in_dir" ]]; then
         mkdir -p "${BUILDROOT}${destination}.d"
         local drop_in real_drop_in
@@ -42,12 +60,16 @@ add_systemd_config_file() {
             fi
         done < <(IFS= find "$real_drop_in_dir" -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -name '*.conf' -print0)
     fi
+
+    return 0
 }
 
 add_systemd_config_dir() {
-    local config_dir="$1" destination="${2:-$config_dir}" mode="$3"
+    local config_dir="$1"
+    local destination="${2:-$config_dir}" mode="$3"
+    local real_config_dir
 
-    local real_config_dir="$(realpath -- "${config_dir}")"
+    real_config_dir="$(realpath -- "${config_dir}")"
     if [[ ! -d "$real_config_dir" ]]; then
         error "${config_dir} is not a directory or does not link to one or does not exist"
         return 1
@@ -66,4 +88,6 @@ add_systemd_config_dir() {
             add_systemd_config_file "$config_file" "$destination/${config_file##*/}" "$mode" || return
         fi
     done < <(IFS= "${find_cmd[@]}")
+
+    return 0
 }
