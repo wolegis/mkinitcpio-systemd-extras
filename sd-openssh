@@ -18,7 +18,7 @@ build() {
 
     local key_type host_key openssh_opts
     local -a load_credential_stmts
-    local -a key_types=(ed25519 rsa ecdsa mldsa44_ed25519)
+    local -a key_types=(ed25519 rsa ecdsa mldsa44_ed25519 mldsa87_p384)
     for key_type in "${key_types[@]}"; do
         host_key="ssh_host_${key_type}_key"
         if [[ -r "${keydir}/${host_key}.enc" ]]; then
