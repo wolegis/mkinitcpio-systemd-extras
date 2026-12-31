@@ -81,6 +81,7 @@ build() {
     )
     printf "%s\n" "${socket_unit[@]}" | add_file - "/usr/lib/systemd/system/dropbear@.socket" 644
 
+    # shellcheck disable=SC2016
     local service_unit=(
         "[Unit]"
         "Description=Dropbear SSH server (socket activated)"
@@ -98,7 +99,7 @@ build() {
     printf "%s\n" "${service_unit[@]}" | add_file - "/usr/lib/systemd/system/dropbear@.service" 644
 
     # silence error message about missing /var/log/lastlog
-    add_file "/dev/null" "/var/log/lastlog" 644
+    add_file /dev/null /var/log/lastlog 644
 
     # enable dropbear listening on TCP port $SD_DROPBEAR_PORT (if set to legal port number)
     SD_DROPBEAR_PORT="${SD_DROPBEAR_PORT:-22}"
@@ -110,8 +111,8 @@ build() {
 
     SD_DROPBEAR_AUTHORIZED_KEYS="${SD_DROPBEAR_AUTHORIZED_KEYS:-/root/.ssh/authorized_keys}"
     if [[ -r "$SD_DROPBEAR_AUTHORIZED_KEYS" ]]; then
-        add_dir "/root/.ssh" 700
-        add_file "$SD_DROPBEAR_AUTHORIZED_KEYS" "/root/.ssh/authorized_keys" 600
+        add_dir /root/.ssh 700
+        add_file "$SD_DROPBEAR_AUTHORIZED_KEYS" /root/.ssh/authorized_keys 600
     else
         error "Keys file '$SD_DROPBEAR_AUTHORIZED_KEYS' does not exist (or not readable)"
         return 1
@@ -142,7 +143,7 @@ SD_DROPBEAR_COMMAND defines a shell command. The string is appended to 'sh -c',
 i.e. it may contain blanks, quotes and all kinds of special characters that are
 interpreted by the shell.  Example: To allow to unlock LUKS encrypted volumes
 from remote (but nothing else, especially no shell access) set:
-SD_DROPBEAR_COMMAND="systemd-tty-ask-password-agent"
+SD_DROPBEAR_COMMAND="systemd-tty-ask-password-agent --query"
 
 Use option 'command=...' for the entry in /root/.ssh/authorized_keys that
 contains the public key used to establish the SSH session. In the likely case
@@ -150,7 +151,7 @@ that this option is only desired for the 'authorized_keys' in the initramfs you
 can set SD_DROPBEAR_AUTHORIZED_KEYS to specify a special version of this file
 to be copied into the initramfs.
 Example: To allow to unlock LUKS encrypted volumes from remote specify:
-command="systemd-tty-ask-password-agent" ....
+command="systemd-tty-ask-password-agent --query" ssh-ed25519 AAAAC3Nza...
 
 SD_DROPBEAR_COMMAND takes precedence.
 

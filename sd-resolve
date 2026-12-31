@@ -24,9 +24,8 @@ build() {
     add_binary /usr/lib/libnss_dns.so.2
 
     # systemd-resolved.service requires user systemd-resolve
-    grep '^systemd-resolve:' /etc/passwd >>"$BUILDROOT/etc/passwd"
-    grep '^systemd-resolve:' /etc/shadow >>"$BUILDROOT/etc/shadow"
-    grep '^systemd-resolve:' /etc/group >>"$BUILDROOT/etc/group"
+    add_user systemd-resolve
+    add_group systemd-resolve
 }
 
 help() {

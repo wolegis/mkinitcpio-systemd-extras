@@ -57,14 +57,12 @@ build() {
         fi
         local -r usepam_substitution='s/^([[:blank:]]*)UsePAM .*/\1UsePAM no/'
         add_dir /etc/ssh
-        sed -E -e "$usepam_substitution" <"$SD_OPENSSH_CONFIG" >"$BUILDROOT/etc/ssh/sshd_config"
-        chmod 600 "$BUILDROOT/etc/ssh/sshd_config"
+        sed -E -e "$usepam_substitution" <"$SD_OPENSSH_CONFIG" | add_file - "/etc/ssh/sshd_config" 600
         if [[ -d "${SD_OPENSSH_CONFIG}.d" ]]; then
             add_dir /etc/ssh/sshd_config.d
             local config_file
             while read -r config_file; do
-                sed -E -e "$usepam_substitution" <"$config_file" >"$BUILDROOT/etc/ssh/sshd_config.d/${config_file##*/}"
-                chmod 600 "$BUILDROOT/etc/ssh/sshd_config.d/${config_file##*/}"
+                sed -E -e "$usepam_substitution" <"$config_file" | add_file - "/etc/ssh/sshd_config.d/${config_file##*/}" 600
             done < <(find "${SD_OPENSSH_CONFIG}.d" -mindepth 1 -maxdepth 1 -type f)
         fi
     else
@@ -77,13 +75,11 @@ build() {
             "AllowTcpForwarding no"
         )
         add_dir /etc/ssh
-        printf "%s\n" "${default_config[@]}" > "$BUILDROOT/etc/ssh/sshd_config"
+        printf "%s\n" "${default_config[@]}" | add_file - "/etc/ssh/sshd_config"
     fi
 
-    grep '^nobody:' /etc/passwd >>"$BUILDROOT/etc/passwd"
-    grep '^nobody:' /etc/shadow >>"$BUILDROOT/etc/shadow"
-    grep '^nobody:' /etc/group >>"$BUILDROOT/etc/group"
-    grep '^nobody:' /etc/gshadow >>"$BUILDROOT/etc/gshadow"
+    add_user nobody
+    add_group nobody
 
     add_dir /usr/share/empty.sshd 711
 
@@ -104,7 +100,7 @@ build() {
         "[Install]"
         "WantedBy=sysinit.target"
     )
-    printf "%s\n" "${socket_unit[@]}" > "$BUILDROOT/usr/lib/systemd/system/sshd@.socket"
+    printf "%s\n" "${socket_unit[@]}" | add_file - "/usr/lib/systemd/system/sshd@.socket"
 
     local service_unit=(
         "[Unit]"
@@ -120,7 +116,7 @@ build() {
         "ExecStart=/usr/bin/sshd -i${SD_OPENSSH_COMMAND:+ -o ForceCommand='${SD_OPENSSH_COMMAND}'}${openssh_opts}"
         "${load_credential_stmts[@]}"
     )
-    printf "%s\n" "${service_unit[@]}" > "$BUILDROOT/usr/lib/systemd/system/sshd@.service"
+    printf "%s\n" "${service_unit[@]}" | add_file - "/usr/lib/systemd/system/sshd@.service"
 
     # enable openssh listening on TCP port $SD_OPENSSH_PORT (if set to legal port number)
     SD_OPENSSH_PORT="${SD_OPENSSH_PORT:-22}"
@@ -132,8 +128,8 @@ build() {
 
     SD_OPENSSH_AUTHORIZED_KEYS="${SD_OPENSSH_AUTHORIZED_KEYS:-/root/.ssh/authorized_keys}"
     if [[ -r "$SD_OPENSSH_AUTHORIZED_KEYS" ]]; then
+        add_dir /root/.ssh 700
         add_file "$SD_OPENSSH_AUTHORIZED_KEYS" /root/.ssh/authorized_keys 600
-        chmod 700 "$BUILDROOT/root/.ssh"
     else
         error "Keys file '$SD_OPENSSH_AUTHORIZED_KEYS' does not exist (or not readable)"
         return 1

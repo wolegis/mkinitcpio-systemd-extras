@@ -10,7 +10,8 @@ build() {
 
     add_busybox || return
 
-    local encrypted keydir="${SD_TINYSSH_KEYDIR:-/etc/tinyssh/sshkeydir}"
+    local encrypted keydir tmp_keydir
+    keydir="${SD_TINYSSH_KEYDIR:-/etc/tinyssh/sshkeydir}"
     if [[ -r "$keydir/ed25519.pk" && -r "$keydir/.ed25519.sk.enc" ]]; then
         add_file "$keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
         add_file "$keydir/.ed25519.sk.enc" /etc/credstore.encrypted/tinyssh.host-key.secret
@@ -19,7 +20,7 @@ build() {
         add_file "$keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
         add_file "$keydir/.ed25519.sk" /etc/credstore/tinyssh.host-key.secret
     elif [[ -z "$SD_TINYSSH_KEYDIR" && -r /etc/ssh/ssh_host_ed25519_key ]]; then
-        local tmp_keydir="$(mktemp --directory --dry-run)"
+        tmp_keydir="$(mktemp --directory --dry-run)"
         tinyssh-convert "$tmp_keydir" </etc/ssh/ssh_host_ed25519_key
         add_file "$tmp_keydir/ed25519.pk" /etc/credstore/tinyssh.host-key.public
         add_file "$tmp_keydir/.ed25519.sk" /etc/credstore/tinyssh.host-key.secret
@@ -50,6 +51,7 @@ build() {
     )
     printf "%s\n" "${drop_in[@]}" | add_systemd_drop_in "tinyssh@$SD_TINYSSH_PORT.socket" override
 
+    # shellcheck disable=SC2016
     drop_in=(
         "[Unit]"
         "DefaultDependencies=no"
@@ -68,15 +70,12 @@ build() {
         error "Keys file '$SD_TINYSSH_AUTHORIZED_KEYS' does not exist (or not readable)"
         return 1
     fi
-    add_dir /root/.ssh
-    grep '^ssh-ed25519 ' "$SD_TINYSSH_AUTHORIZED_KEYS" >"$BUILDROOT/root/.ssh/authorized_keys"
-    if [[ -s "$BUILDROOT/root/.ssh/authorized_keys" ]]; then
-        chmod 600 "$BUILDROOT/root/.ssh/authorized_keys"
-        chmod 700 "$BUILDROOT/root/.ssh"
-    else
+    if ! grep --quiet '^ssh-ed25519 ' "$SD_TINYSSH_AUTHORIZED_KEYS"; then
         error "No ED25519 key found for root"
         return 1
     fi
+    add_dir /root/.ssh 700
+    grep '^ssh-ed25519 ' "$SD_TINYSSH_AUTHORIZED_KEYS" | add_file - /root/.ssh/authorized_keys 600
 
     if [[ -z "$SD_TINYSSH_COMMAND" && -r "$SD_TINYSSH_SCRIPT" ]]; then
         add_file "$SD_TINYSSH_SCRIPT" /root/.profile 600
@@ -113,7 +112,7 @@ SD_TINYSSH_SCRIPT defines a file with shell commands that are executed before
 the interactive shell is presented. Example: To allow to unlock LUKS encrypted
 volumes from remote but also escape to an interactive shell with CTRL-C specify
 a file that contains:
-systemd-tty-ask-password-agent --query --watch
+systemd-tty-ask-password-agent --query
 
 SD_TINYSSH_COMMAND takes precedence.
 

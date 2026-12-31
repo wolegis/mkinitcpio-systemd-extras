@@ -17,9 +17,8 @@ build() {
     add_checked_modules /drivers/net
 
     # systemd-networkd.service requires user systemd-network
-    grep '^systemd-network:' /etc/passwd >>"$BUILDROOT/etc/passwd"
-    grep '^systemd-network:' /etc/shadow >>"$BUILDROOT/etc/shadow"
-    grep '^systemd-network:' /etc/group >>"$BUILDROOT/etc/group"
+    add_user systemd-network
+    add_group systemd-network
 }
 
 help() {
